@@ -91,8 +91,8 @@ public class SqlNumericLiteral extends SqlLiteral {
     final BigDecimal bd = getValueNonNull();
     if (exact) {
       if (!SqlUtil.isBoundedDecimal(bd)) {
-        throw new IllegalArgumentException("DECIMAL literal '" + bd.unscaledValue()
-            + "E" + -bd.scale() + "' exceeds the configured plain-notation bound");
+        throw new IllegalArgumentException("DECIMAL literal '" + bd
+            + "' exceeds the configured plain-notation bound");
       }
       return bd.toPlainString();
     }
