@@ -20,6 +20,7 @@ import org.apache.calcite.avatica.util.DateTimeUtils;
 import org.apache.calcite.avatica.util.Spaces;
 import org.apache.calcite.avatica.util.TimeUnit;
 import org.apache.calcite.rel.core.CorrelationId;
+import org.apache.calcite.rel.rel2sql.SqlImplementor;
 import org.apache.calcite.rel.type.RelDataType;
 import org.apache.calcite.rel.type.RelDataTypeFactory;
 import org.apache.calcite.rel.type.RelDataTypeField;
@@ -57,6 +58,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -770,6 +772,51 @@ class RexBuilderTest {
     RexLiteral rexLiteralHalfUp = builder.makeLiteral(new BigDecimal("12355"), type);
     assertThat(rexLiteralHalfUp.getValue() instanceof BigDecimal, is(true));
     assertThat(rexLiteralHalfUp.getValue(), hasToString("12300"));
+  }
+
+  /** Test case for
+   * <a href="https://issues.apache.org/jira/browse/CALCITE-7731">[CALCITE-7731]
+   * Bound plain-notation expansion of DECIMAL literals to prevent parse-time
+   * OutOfMemoryError</a>: casting to a DECIMAL type with a scale beyond the configured
+   * {@link org.apache.calcite.config.CalciteSystemProperty#MAX_DECIMAL_LITERAL_PLAIN_DIGITS}
+   * bound must fail fast rather than materializing a huge plain-notation string. */
+  @Test void testDecimalWithNegativeScaleBeyondPlainNotationBound() {
+    final RelDataTypeFactory typeFactory =
+        new SqlTypeFactoryImpl(
+            CustomTypeSystems.withMinScale(RelDataTypeSystem.DEFAULT,
+                typeName -> -20_000));
+    final RelDataType type = typeFactory.createSqlType(SqlTypeName.DECIMAL, 3, -20_000);
+    final RexBuilder builder = new RexBuilder(typeFactory);
+    final IllegalArgumentException e =
+        assertThrows(IllegalArgumentException.class,
+            () -> builder.makeLiteral(new BigDecimal("5"), type));
+    assertThat(e.getMessage(),
+        containsString("plain-notation expansion exceeds the configured bound"));
+  }
+
+  /** Test case for
+   * <a href="https://issues.apache.org/jira/browse/CALCITE-7731">[CALCITE-7731]
+   * Bound plain-notation expansion of DECIMAL literals to prevent parse-time
+   * OutOfMemoryError</a>: {@link SqlImplementor#toSql(RexLiteral)} rejects a DECIMAL
+   * literal whose value exceeds the configured plain-notation bound, even when that
+   * literal was constructed without going through {@link RexBuilder} (for example, a
+   * literal built by a plan reader or another {@link RexBuilder} subclass). The
+   * literal is built directly here to bypass {@link RexBuilder}'s own bound check. */
+  @Test void testToSqlRejectsDecimalLiteralBeyondPlainNotationBound() {
+    final RelDataTypeFactory typeFactory =
+        new SqlTypeFactoryImpl(
+            CustomTypeSystems.withMinScale(RelDataTypeSystem.DEFAULT,
+                typeName -> -20_000));
+    final RelDataType type =
+        typeFactory.createTypeWithNullability(
+            typeFactory.createSqlType(SqlTypeName.DECIMAL, 3, -20_000), false);
+    final BigDecimal unboundedValue = new BigDecimal(BigInteger.ONE, -20_000);
+    final RexLiteral literal =
+        new RexLiteral(unboundedValue, type, SqlTypeName.DECIMAL);
+    final IllegalStateException e =
+        assertThrows(IllegalStateException.class, () -> SqlImplementor.toSql(literal));
+    assertThat(e.getMessage(),
+        containsString("DECIMAL literal exceeds the configured plain-notation bound"));
   }
 
   /** Tests {@link DateString} year range. */
