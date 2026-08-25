@@ -183,11 +183,6 @@ public class DefaultDirectedGraph<V, E extends DefaultEdge>
     } else {
       removeMinorityVertices(collection);
     }
-
-    // remove all edges ref from this.edges
-    for (V v : collection) {
-      edges.removeIf(e -> e.source.equals(v) || e.target.equals(v));
-    }
   }
 
   /** Implementation of {@link #removeAllVertices(Collection)} that is efficient
@@ -202,6 +197,7 @@ public class DefaultDirectedGraph<V, E extends DefaultEdge>
 
       // remove all edges pointing to v
       for (E edge : info.inEdges) {
+        edges.remove(edge);
         @SuppressWarnings("unchecked")
         final V source = (V) edge.source;
         final VertexInfo<V, E> sourceInfo = getVertex(source);
@@ -210,6 +206,7 @@ public class DefaultDirectedGraph<V, E extends DefaultEdge>
 
       // remove all edges starting from v
       for (E edge : info.outEdges) {
+        edges.remove(edge);
         @SuppressWarnings("unchecked")
         final V target = (V) edge.target;
         final VertexInfo<V, E> targetInfo = getVertex(target);
@@ -228,6 +225,8 @@ public class DefaultDirectedGraph<V, E extends DefaultEdge>
       info.outEdges.removeIf(e -> vertexSet.contains(castNonNull((V) e.target)));
       info.inEdges.removeIf(e -> vertexSet.contains(castNonNull((V) e.source)));
     }
+    edges.removeIf(e -> vertexSet.contains(castNonNull((V) e.source))
+        || vertexSet.contains(castNonNull((V) e.target)));
   }
 
   @Override public List<E> getOutwardEdges(V source) {
