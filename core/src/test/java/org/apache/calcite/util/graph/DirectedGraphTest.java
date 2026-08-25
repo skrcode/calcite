@@ -164,6 +164,30 @@ class DirectedGraphTest {
     assertThat(graph.edgeSet(), hasToString("[C -> D]"));
   }
 
+  @Test void testRemoveMajorityVertices() {
+    final DefaultDirectedGraph<String, DefaultEdge> graph = createDag();
+    graph.removeAllVertices(Arrays.asList("B", "C", "D", "E"));
+    assertThat(graph.vertexSet(), hasToString("[A, F]"));
+    assertThat(graph.edgeSet(), empty());
+    assertThat(graph.getOutwardEdges("A"), empty());
+    assertThat(graph.getInwardEdges("F"), empty());
+  }
+
+  @Test void testRemoveVertexWithSelfLoop() {
+    final DefaultDirectedGraph<String, DefaultEdge> graph =
+        DefaultDirectedGraph.create();
+    graph.addVertex("A");
+    graph.addVertex("B");
+    graph.addEdge("A", "A");
+    graph.addEdge("A", "B");
+    graph.addEdge("B", "A");
+    graph.removeAllVertices(ImmutableList.of("A"));
+    assertThat(graph.vertexSet(), hasToString("[B]"));
+    assertThat(graph.edgeSet(), empty());
+    assertThat(graph.getInwardEdges("B"), empty());
+    assertThat(graph.getOutwardEdges("B"), empty());
+  }
+
   /** Unit test for {@link TopologicalOrderIterator}. */
   @Test void testTopologicalOrderIterator() {
     final DefaultDirectedGraph<String, DefaultEdge> graph = createDag();
